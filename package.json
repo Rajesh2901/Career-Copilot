@@ -1,0 +1,29 @@
+{
+  "name": "rajesh-career-copilot",
+  "version": "1.0.0",
+  "description": "Resume Intelligence, Live Job Scraping Agent, Apply Pipeline & High-Level Engineering Prep Copilot",
+  "type": "module",
+  "scripts": {
+    "server": "node server/index.js",
+    "client": "vite",
+    "dev": "concurrently -n API,UI -c cyan,green \"node server/index.js\" \"vite\"",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "framer-motion": "^14.14.0",
+    "lucide-react": "^0.511.0",
+    "mammoth": "^1.13.1",
+    "multer": "^2.5.0",
+    "pdf-parse": "^2.4.5",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.4.1",
+    "concurrently": "^9.1.2",
+    "vite": "^6.3.5"
+  }
+}

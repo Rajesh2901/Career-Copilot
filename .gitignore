@@ -1,0 +1,18 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+.vite/
+
+# Runtime User Data & Encryption Keys (NEVER COMMIT)
+data/
+*.secret.key
+
+# Environment & Logs
+.env
+.env.*
+*.log
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
