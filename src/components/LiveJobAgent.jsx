@@ -11,6 +11,7 @@ import {
   Terminal,
   SlidersHorizontal
 } from "lucide-react";
+import { startJobScrapeStream } from "../services/apiClient.js";
 
 const PRESET_QUERIES = [
   "python backend",
@@ -51,12 +52,12 @@ export default function LiveJobAgent({
 
   useEffect(() => {
     return () => {
-      eventSourceRef.current?.close();
+      eventSourceRef.current?.();
     };
   }, []);
 
   const stopAgent = () => {
-    eventSourceRef.current?.close();
+    eventSourceRef.current?.();
     eventSourceRef.current = null;
     setRunning(false);
   };
@@ -73,51 +74,20 @@ export default function LiveJobAgent({
     setLogs([]);
     setRunning(true);
 
-    const url = `/api/agent/scrape?query=${encodeURIComponent(q)}&sources=${encodeURIComponent(
-      activeSources.join(",")
-    )}`;
-    const es = new EventSource(url);
-    eventSourceRef.current = es;
-
-    es.addEventListener("log", (e) => {
-      try {
-        const entry = JSON.parse(e.data);
-        setLogs((prev) => [...prev, entry]);
-      } catch {
-        // ignore parse error
+    eventSourceRef.current = startJobScrapeStream({
+      query: q,
+      sources: activeSources,
+      onLog: (entry) => setLogs((prev) => [...prev, entry]),
+      onJobs: (newJobs) => setJobs(newJobs || []),
+      onDone: () => {
+        eventSourceRef.current = null;
+        setRunning(false);
+      },
+      onError: () => {
+        eventSourceRef.current = null;
+        setRunning(false);
       }
     });
-
-    es.addEventListener("jobs", (e) => {
-      try {
-        const payload = JSON.parse(e.data);
-        setJobs(payload.jobs || []);
-      } catch {
-        // ignore
-      }
-    });
-
-    es.addEventListener("done", () => {
-      es.close();
-      eventSourceRef.current = null;
-      setRunning(false);
-    });
-
-    es.onerror = () => {
-      setLogs((prev) => [
-        ...prev,
-        {
-          id: `err-${Date.now()}`,
-          timestamp: new Date().toLocaleTimeString(),
-          agent: "SYSTEM",
-          message: "Stream connection closed or API unreachable.",
-          level: "error"
-        }
-      ]);
-      es.close();
-      eventSourceRef.current = null;
-      setRunning(false);
-    };
   };
 
   const savedIds = new Set(applications.map((a) => a.id));

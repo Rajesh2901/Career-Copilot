@@ -469,6 +469,15 @@ app.post("/api/prep/progress", (req, res) => {
   res.json(next);
 });
 
+// Production static SPA serving (for Render / Railway / single-server hosting)
+const DIST_DIR = path.join(__dirname, "..", "dist");
+if (process.env.NODE_ENV === "production" && fs.existsSync(DIST_DIR)) {
+  app.use(express.static(DIST_DIR));
+  app.get(/^\/(?!api\/).*/, (_req, res) => {
+    res.sendFile(path.join(DIST_DIR, "index.html"));
+  });
+}
+
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {
   console.log(`Rajesh Career Copilot API running on http://localhost:${PORT}`);

@@ -13,6 +13,7 @@ import {
   Eye,
   EyeOff
 } from "lucide-react";
+import { fetchLearningRecommendations, fetchPracticeHub } from "../services/apiClient.js";
 
 const TRACKER_STATUSES = [
   { id: "todo", label: "Not Started", badge: "" },
@@ -52,17 +53,14 @@ export default function LearningAndPracticeHub({
   ).slice(0, 6);
 
   useEffect(() => {
-    const gapsQuery = detectedGaps.join(",");
-    fetch(`/api/v1/learning/recommendations?gaps=${encodeURIComponent(gapsQuery)}`)
-      .then((r) => r.json())
+    fetchLearningRecommendations(detectedGaps)
       .then(setLearning)
       .catch(() => {});
   }, [jobs.length, profile?.name, profile?.sourceFilename]);
 
   const loadPractice = (diff = difficulty) => {
     setLoadingPractice(true);
-    fetch(`/api/v1/practice/hub?difficulty=${encodeURIComponent(diff)}`)
-      .then((r) => r.json())
+    fetchPracticeHub(diff)
       .then(setPractice)
       .catch(() => {})
       .finally(() => setLoadingPractice(false));

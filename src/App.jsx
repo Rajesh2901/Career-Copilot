@@ -26,6 +26,17 @@ import ApplyPipeline from "./components/ApplyPipeline.jsx";
 import HighLevelPrep from "./components/HighLevelPrep.jsx";
 import LearningAndPracticeHub from "./components/LearningAndPracticeHub.jsx";
 import PortfolioShowcase from "./components/PortfolioShowcase.jsx";
+import {
+  fetchResumeState,
+  fetchApplications,
+  saveApplicationApi,
+  deleteApplicationApi,
+  fetchPrepProgress,
+  savePrepProgress,
+  uploadResumeFile,
+  uploadResumeText,
+  resetResumeState
+} from "./services/apiClient.js";
 
 const NAV_GROUPS = [
   {
@@ -96,18 +107,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    fetch("/api/resume")
-      .then((r) => r.json())
-      .then(setResumeData)
-      .catch(() => {});
-
-    fetch("/api/applications")
-      .then((r) => r.json())
-      .then((d) => setApplications(d.applications || []))
-      .catch(() => {});
-
-    fetch("/api/prep/progress")
-      .then((r) => r.json())
+    fetchResumeState().then(setResumeData).catch(() => {});
+    fetchApplications().then((d) => setApplications(d.applications || [])).catch(() => {});
+    fetchPrepProgress()
       .then((d) => {
         setCompletedTopics(d.completedTopics || {});
         setMockScores(d.mockScores || {});
@@ -122,20 +124,12 @@ export default function App() {
       ...job,
       status: statusOverride || existing?.status || "Saved"
     };
-    const res = await fetch("/api/applications", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
+    const data = await saveApplicationApi(payload);
     if (data.applications) setApplications(data.applications);
   };
 
   const deleteApplication = async (id) => {
-    const res = await fetch(`/api/applications/${encodeURIComponent(id)}`, {
-      method: "DELETE"
-    });
-    const data = await res.json();
+    const data = await deleteApplicationApi(id);
     if (data.applications) setApplications(data.applications);
   };
 
@@ -158,31 +152,19 @@ export default function App() {
   const handleToggleTopic = async (topicId) => {
     const next = { ...completedTopics, [topicId]: !completedTopics[topicId] };
     setCompletedTopics(next);
-    await fetch("/api/prep/progress", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ completedTopics: next })
-    });
+    await savePrepProgress({ completedTopics: next });
   };
 
   const handleRateMock = async (qId, level) => {
     const next = { ...mockScores, [qId]: level };
     setMockScores(next);
-    await fetch("/api/prep/progress", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mockScores: next })
-    });
+    await savePrepProgress({ mockScores: next });
   };
 
   const handleUpdateLearningTracker = async (resourceId, status) => {
     const next = { ...learningTracker, [resourceId]: status };
     setLearningTracker(next);
-    await fetch("/api/prep/progress", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ learningTracker: next })
-    });
+    await savePrepProgress({ learningTracker: next });
   };
 
   const handleResumeUpload = async (file) => {
@@ -190,19 +172,7 @@ export default function App() {
     setUploadingResume(true);
     setResumeModalNotice("");
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/v1/resumes/upload", {
-        method: "POST",
-        body: formData
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setResumeModalNotice(data.error || "Could not extract text from file. Paste your resume text below.");
-        setResumeModalOpen(true);
-        addToast("Scanned/image PDF detected — paste your resume text in the modal.", "warn");
-        return null;
-      }
+      const data = await uploadResumeFile(file);
       setResumeData({
         isCustom: true,
         profile: data.profile,
@@ -211,8 +181,13 @@ export default function App() {
         mockQuestions: data.mockQuestions
       });
       setResumeModalOpen(false);
-      addToast(`Loaded "${data.profile?.name}" (${data.algorithm} encrypted). All modules updated!`, "success");
+      addToast(`Loaded "${data.profile?.name}" (${data.algorithm}). All modules updated!`, "success");
       return data;
+    } catch (err) {
+      setResumeModalNotice(err.message || "Could not extract text from file. Paste your resume text below.");
+      setResumeModalOpen(true);
+      addToast("Paste your resume text in the modal to analyze.", "warn");
+      return null;
     } finally {
       setUploadingResume(false);
     }
@@ -226,16 +201,7 @@ export default function App() {
     setUploadingResume(true);
     setResumeModalNotice("");
     try {
-      const res = await fetch("/api/v1/resumes/upload", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filename: "pasted_resume.txt", content: pastedResumeText })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setResumeModalNotice(data.error || "Failed to analyze resume text.");
-        return;
-      }
+      const data = await uploadResumeText("pasted_resume.txt", pastedResumeText);
       setResumeData({
         isCustom: true,
         profile: data.profile,
@@ -246,15 +212,16 @@ export default function App() {
       setResumeModalOpen(false);
       setPastedResumeText("");
       setActiveTab("resume");
-      addToast(`Loaded "${data.profile?.name}" (${data.algorithm} encrypted). All modules updated!`, "success");
+      addToast(`Loaded "${data.profile?.name}" (${data.algorithm}). All modules updated!`, "success");
+    } catch (err) {
+      setResumeModalNotice(err.message || "Failed to analyze resume text.");
     } finally {
       setUploadingResume(false);
     }
   };
 
   const handleResetResume = async () => {
-    const res = await fetch("/api/v1/resumes/reset", { method: "POST" });
-    const data = await res.json();
+    const data = await resetResumeState();
     setResumeData(data);
     addToast("Restored default profile (Rajesh Kannan).", "success");
   };

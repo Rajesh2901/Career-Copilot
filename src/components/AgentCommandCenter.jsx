@@ -17,6 +17,7 @@ import {
   Sliders,
   Loader2
 } from "lucide-react";
+import { startJobScrapeStream } from "../services/apiClient.js";
 
 const DEFAULT_GOAL =
   "Find Senior Python / FastAPI / AWS remote roles (>65% match) & tailor cover letters";
@@ -65,7 +66,7 @@ export default function AgentCommandCenter({
   };
 
   const stopCrew = () => {
-    eventSourceRef.current?.close();
+    eventSourceRef.current?.();
     eventSourceRef.current = null;
     setRunning(false);
   };
@@ -83,15 +84,11 @@ export default function AgentCommandCenter({
       coach: "idle"
     });
 
-    const url = `/api/agent/scrape?query=${encodeURIComponent(query)}&sources=remotive,arbeitnow,remoteok`;
-    const es = new EventSource(url);
-    eventSourceRef.current = es;
-
-    es.addEventListener("log", (e) => {
-      try {
-        const entry = JSON.parse(e.data);
+    eventSourceRef.current = startJobScrapeStream({
+      query,
+      sources: ["remotive", "arbeitnow", "remoteok"],
+      onLog: (entry) => {
         setLogs((prev) => [...prev, entry]);
-
         if (entry.agent.includes("FILTER")) {
           setAgentStates((s) => ({ ...s, researcher: "done", profiler: "done", strategist: "running" }));
         } else if (entry.agent.includes("MATCHER")) {
@@ -99,37 +96,23 @@ export default function AgentCommandCenter({
         } else if (entry.agent.includes("TAILOR")) {
           setAgentStates((s) => ({ ...s, strategist: "done", coach: "done" }));
         }
-      } catch {
-        // ignore
+      },
+      onJobs: (newJobs) => setJobs(newJobs || []),
+      onDone: () => {
+        eventSourceRef.current = null;
+        setRunning(false);
+        setAgentStates({
+          researcher: "done",
+          profiler: "done",
+          strategist: "done",
+          coach: "done"
+        });
+      },
+      onError: () => {
+        eventSourceRef.current = null;
+        setRunning(false);
       }
     });
-
-    es.addEventListener("jobs", (e) => {
-      try {
-        const payload = JSON.parse(e.data);
-        setJobs(payload.jobs || []);
-      } catch {
-        // ignore
-      }
-    });
-
-    es.addEventListener("done", () => {
-      es.close();
-      eventSourceRef.current = null;
-      setRunning(false);
-      setAgentStates({
-        researcher: "done",
-        profiler: "done",
-        strategist: "done",
-        coach: "done"
-      });
-    });
-
-    es.onerror = () => {
-      es.close();
-      eventSourceRef.current = null;
-      setRunning(false);
-    };
   };
 
   const topMatches = jobs.filter((j) => j.matchScore >= minMatch).slice(0, 4);

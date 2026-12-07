@@ -12,6 +12,7 @@ import {
   Download,
   Loader2
 } from "lucide-react";
+import { generateResumeUpgradeApi } from "../services/apiClient.js";
 
 const RADIUS = 44;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -67,21 +68,13 @@ export default function ResumeAnalyzer({
     setGenerating(true);
     setUpgradeError("");
     try {
-      const res = await fetch("/api/resume/upgrade", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          targetRole,
-          jobDescription,
-          tone,
-          provider: provider === "builtin" ? undefined : provider,
-          apiKey: provider === "builtin" ? undefined : apiKey
-        })
+      const data = await generateResumeUpgradeApi({
+        targetRole,
+        jobDescription,
+        tone,
+        provider: provider === "builtin" ? undefined : provider,
+        apiKey: provider === "builtin" ? undefined : apiKey
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to generate upgraded resume");
-      }
       setUpgradeResult(data);
     } catch (err) {
       setUpgradeError(err.message);
