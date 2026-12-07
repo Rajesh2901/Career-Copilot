@@ -7,6 +7,7 @@ import {
 import { parseAndAnalyzeResume } from "../../server/dynamicAnalyzer.js";
 import { scoreAndTailorJob } from "../../server/scraper.js";
 import { getLearningRecommendations, getPracticeHub } from "../../server/learningAndPractice.js";
+import { extractTextInBrowser } from "./browserDocParser.js";
 
 const LS_KEYS = {
   STATE: "cc_active_resume_state",
@@ -81,11 +82,10 @@ export async function uploadResumeFile(file) {
       if (err.isApiError) throw err;
     }
   }
-  const ext = (file.name || "").split(".").pop()?.toLowerCase();
-  if (ext === "pdf" || ext === "docx") {
-    throw new Error("In static GitHub Pages mode, paste your resume text below (or upload .txt / .md).");
+  const content = await extractTextInBrowser(file);
+  if (String(content).trim().length < 40) {
+    throw new Error("Could not extract enough text (< 40 chars). If uploading a scanned/image PDF, please paste your resume text below.");
   }
-  const content = await file.text();
   return uploadResumeText(file.name, content);
 }
 
