@@ -11,20 +11,24 @@ export async function extractTextInBrowser(file) {
 
     const buffer = await file.arrayBuffer();
     const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
-    const pdf = await loadingTask.promise;
-
-    const pages = [];
-    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-      const page = await pdf.getPage(pageNum);
-      const textContent = await page.getTextContent();
-      let pageText = "";
-      for (const item of textContent.items) {
-        pageText += item.str + (item.hasEOL ? "\n" : " ");
+    try {
+      const pdf = await loadingTask.promise;
+      const pages = [];
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        let pageText = "";
+        for (const item of textContent.items) {
+          pageText += item.str + (item.hasEOL ? "\n" : " ");
+        }
+        pages.push(pageText.trim());
+        page.cleanup?.();
       }
-      pages.push(pageText.trim());
+      await pdf.cleanup?.();
+      return pages.join("\n\n");
+    } finally {
+      await loadingTask.destroy?.().catch(() => {});
     }
-    await pdf.destroy();
-    return pages.join("\n\n");
   }
 
   if (ext === "docx") {
