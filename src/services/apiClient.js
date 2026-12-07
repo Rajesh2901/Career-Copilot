@@ -72,20 +72,22 @@ export async function fetchResumeState() {
   }
 }
 
-export async function uploadResumeFile(file) {
+export async function uploadResumeFile(file, onProgress) {
   if (!isGitHubPages) {
     try {
       const formData = new FormData();
       formData.append("file", file);
       return await tryApiJson("/api/v1/resumes/upload", { method: "POST", body: formData });
     } catch (err) {
-      if (err.isApiError) throw err;
+      // If server got < 40 chars (scanned/image PDF), fall through to client-side OCR
+      if (err.isApiError && err.status !== 422) throw err;
     }
   }
-  const content = await extractTextInBrowser(file);
+  const content = await extractTextInBrowser(file, onProgress);
   if (String(content).trim().length < 40) {
-    throw new Error("Could not extract enough text (< 40 chars). If uploading a scanned/image PDF, please paste your resume text below.");
+    throw new Error("Could not extract readable text even after OCR. Please paste your resume text below.");
   }
+  onProgress?.("Analyzing extracted resume...");
   return uploadResumeText(file.name, content);
 }
 

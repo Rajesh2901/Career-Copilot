@@ -86,6 +86,7 @@ export default function App() {
   const [pastedResumeText, setPastedResumeText] = useState("");
   const [resumeModalNotice, setResumeModalNotice] = useState("");
   const [uploadingResume, setUploadingResume] = useState(false);
+  const [uploadProgressLabel, setUploadProgressLabel] = useState("");
 
   const addToast = (message, type = "success") => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -170,9 +171,10 @@ export default function App() {
   const handleResumeUpload = async (file) => {
     if (!file) return;
     setUploadingResume(true);
+    setUploadProgressLabel("Reading file...");
     setResumeModalNotice("");
     try {
-      const data = await uploadResumeFile(file);
+      const data = await uploadResumeFile(file, (msg) => setUploadProgressLabel(msg));
       setResumeData({
         isCustom: true,
         profile: data.profile,
@@ -190,6 +192,7 @@ export default function App() {
       return null;
     } finally {
       setUploadingResume(false);
+      setUploadProgressLabel("");
     }
   };
 
@@ -533,14 +536,16 @@ export default function App() {
               <label className="dropzone" style={{ display: "block", marginBottom: 16 }}>
                 <Upload size={22} color="var(--primary)" style={{ marginBottom: 6 }} />
                 <div style={{ fontWeight: 600, fontSize: "0.9rem", marginBottom: 3 }}>
-                  {uploadingResume ? "Parsing & Encrypting..." : "Click to choose .PDF, .DOCX, .TXT, or .MD file"}
+                  {uploadingResume
+                    ? uploadProgressLabel || "Parsing & Encrypting..."
+                    : "Click to choose .PDF, .DOCX, .TXT, .MD, or Resume Image"}
                 </div>
                 <div className="muted" style={{ fontSize: "0.76rem" }}>
-                  Text-based PDFs &amp; DOCX are parsed automatically. Encrypted at rest with AES-256-GCM.
+                  Supports text PDFs, scanned/image PDFs (auto-OCR), DOCX, and plain text.
                 </div>
                 <input
                   type="file"
-                  accept=".pdf,.docx,.txt,.md"
+                  accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg"
                   hidden
                   onChange={async (e) => {
                     const f = e.target.files?.[0];
